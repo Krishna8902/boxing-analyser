@@ -14,6 +14,8 @@ import json
 import tempfile
 import cv2
 import numpy as np
+import urllib.parse
+import webbrowser
 from pathlib import Path
 from datetime import datetime
 
@@ -427,6 +429,40 @@ Generated:{datetime.now().strftime('%d %B %Y, %H:%M')}
     return report_path
 
 
+# ── LINKEDIN SHARE ─────────────────────────────────────────────────────────────
+
+def share_on_linkedin(report: str, mode: str):
+    """Open a LinkedIn share dialog with a summary of the boxing session report."""
+    # Extract coach's verdict or first 300 chars as the share text
+    verdict = ""
+    lines = report.split("\n")
+    in_verdict = False
+    for line in lines:
+        if "COACH'S VERDICT" in line.upper():
+            in_verdict = True
+            continue
+        if in_verdict:
+            if line.startswith("##") or line.startswith("---"):
+                break
+            if line.strip():
+                verdict += line.strip() + " "
+        if len(verdict) > 280:
+            break
+
+    summary = verdict.strip() or report[:280].strip()
+    session_label = "Heavy Bag" if mode == "bag" else "Sparring"
+    share_text = (
+        f"Boxing training session analysis — {session_label} work.\n\n"
+        f"{summary}\n\n"
+        f"#Boxing #Training #Performance"
+    )
+
+    encoded = urllib.parse.quote(share_text, safe="")
+    url = f"https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fkrishna8902%2Fboxing-analyser&summary={encoded}"
+    print(f"\n  Opening LinkedIn share...")
+    webbrowser.open(url)
+
+
 # ── MAIN ───────────────────────────────────────────────────────────────────────
 
 def main():
@@ -440,6 +476,8 @@ def main():
                         help="Anthropic API key")
     parser.add_argument("--history", action="store_true",
                         help="Show session history and exit")
+    parser.add_argument("--linkedin", action="store_true",
+                        help="Share session summary on LinkedIn after analysis")
     args = parser.parse_args()
 
     # Show history only
@@ -510,6 +548,9 @@ def main():
 
     print(report)
     print_progress_summary(entries)
+
+    if args.linkedin:
+        share_on_linkedin(report, args.mode)
 
 
 if __name__ == "__main__":
