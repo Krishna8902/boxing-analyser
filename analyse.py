@@ -369,7 +369,7 @@ def encode_image(image_path: str) -> str:
 
 # ── CLAUDE ANALYSIS ────────────────────────────────────────────────────────────
 
-def analyse_frames(frames: list[str], api_key: str, mode: str, pose_results: dict) -> str:
+def analyse_frames(frames: list[str], api_key: str, mode: str, pose_results: dict, model: str) -> str:
     client = anthropic.Anthropic(api_key=api_key)
 
     if len(frames) > 40:
@@ -377,7 +377,7 @@ def analyse_frames(frames: list[str], api_key: str, mode: str, pose_results: dic
         frames = frames[::step][:40]
         print(f"  Sampled down to {len(frames)} frames evenly")
 
-    print(f"  Sending {len(frames)} frames to Claude...")
+    print(f"  Sending {len(frames)} frames to Claude ({model})...")
 
     prompt_template = BAG_PROMPT if mode == "bag" else SPARRING_PROMPT
     prompt = prompt_template.format(
@@ -403,7 +403,7 @@ def analyse_frames(frames: list[str], api_key: str, mode: str, pose_results: dic
     content.append({"type": "text", "text": prompt})
 
     response = client.messages.create(
-        model="claude-opus-4-6",
+        model=model,
         max_tokens=2500,
         messages=[{"role": "user", "content": content}]
     )
@@ -431,7 +431,7 @@ Generated:{datetime.now().strftime('%d %B %Y, %H:%M')}
 
 def main():
     parser = argparse.ArgumentParser(description="Boxing Video Performance Analyser v2")
-    parser.add_argument("video", help="Path to video file")
+    parser.add_argument("video", nargs="?", help="Path to video file")
     parser.add_argument("--interval", type=int, default=1,
                         help="Extract one frame every N seconds (default: 1)")
     parser.add_argument("--mode", choices=["bag", "sparring"], default="bag",
@@ -440,6 +440,8 @@ def main():
                         help="Anthropic API key")
     parser.add_argument("--history", action="store_true",
                         help="Show session history and exit")
+    parser.add_argument("--model", default="claude-opus-4-8",
+                        help="Claude model to use (default: claude-opus-4-8)")
     args = parser.parse_args()
 
     # Show history only
@@ -450,6 +452,9 @@ def main():
         else:
             print_progress_summary(entries)
         return
+
+    if not args.video:
+        parser.error("the following arguments are required: video")
 
     if not os.path.exists(args.video):
         print(f"Video not found: {args.video}")
@@ -496,7 +501,7 @@ def main():
 
         # Step 3: Claude analysis
         print(f"\n[3/4] Analysing with Claude...")
-        report = analyse_frames(sampled, args.api_key, args.mode, pose_results)
+        report = analyse_frames(sampled, args.api_key, args.mode, pose_results, args.model)
 
         # Step 4: Save report + log
         print(f"\n[4/4] Saving report and logging session...")
